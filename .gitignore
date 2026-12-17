@@ -5,3 +5,8 @@ node_modules/
 .DS_Store
 coverage/
 *.tgz
+.dsh-test/
+.env
+.env.*
+*.credentials*
+.tools/
