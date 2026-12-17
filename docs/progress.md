@@ -7,6 +7,7 @@
 | 2026-12-17 | M0 | 准备本地工具链 | 本地 `just 1.59.0`；宿主运行时 Node `v24.22.3`、pnpm `12.3.4`（见下） | 运行上游基线 |
 | 2026-12-17 | M0 | 运行上游基线 | `just install`、`just typecheck`、`just build`、`just test`、`just verify` 全部 exit 0；测试 6 文件 / 34 用例通过；`check-client` 通过；`pnpm pack --dry-run` 列出预期文件（日志 `docs/evidence/just-*.txt`） | 只读 API 取证 |
 | 2026-12-17 | M0 | 只读取证 0.3.0-rc.2 并选路线 | 已读安装包源码、查 live Runtime 版本并与当前宿主做无害 pwsh 超时观察；结论见 [spikes.md](./spikes.md)：路径 A 不能满足“工具仍在运行时让模型看到提醒”，改选路径 B | 写 M0 报告，等用户确认后进入 M1 |
+| 2026-12-17 | M0 | 完成 M0 交付检查 | `desktop` profile 5 个文件的 SHA-256 与 `docs/evidence/desktop-profile-before.sha256` 快照全部一致；live Config 查询 `dsh-eta-guard` / `dsh-limit-timeout` 均无 entry；`git status --porcelain` 为空；相对 `upstream/main` 只改了 `.gitignore` 与新增 `UPSTREAM.md`/`docs/`，未改 `src/`、`lib/`、`package.json` | **M0 完成；等待用户确认后进入 M1** |
 
 ## M0 工具链
 
@@ -61,3 +62,11 @@
 已在基线记录后恢复为上游 HEAD 的 `lib`，避免把构建噪声混入 M0 提交。
 最终证据日志保留在 `docs/evidence/just-install.txt`、`just-typecheck.txt`、
 `just-build.txt`、`just-test.txt`、`just-verify.txt`。
+
+## M0 交付检查
+
+- 分支：`feat/eta-guard`；remote 仅有 `upstream`；没有推送、打 tag 或发布。
+- 退出条件：基线测试全绿；`docs/spikes.md` 存在并选定了路线 B；没有安装开发版到
+  `desktop`/`web` profile，`desktop` 文件哈希未变；没有写业务代码。
+- 待用户确认：见 [spikes.md §5.3](./spikes.md#53-待用户确认的点)（路线 B 的提醒内容/重试后果、
+  `timeoutMs` 严格要求 `=== T` 还是允许 `<= T`、以及采用新包名/entry id `dsh-eta-guard`）。
