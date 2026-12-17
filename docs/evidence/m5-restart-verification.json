@@ -1,0 +1,57 @@
+{
+  "date": "2026-12-17",
+  "host": "DSH Desktop 0.3.0-rc.2",
+  "trigger": "用户手动重启完整 desktop 应用",
+  "restart": {
+    "hostCreatedAtLocal": "2026-12-17T13:56:10+08:00",
+    "guiUrl": "http://127.0.0.1:59011",
+    "guiPort": 59011,
+    "newHostPid": 16284,
+    "newMainPid": 3356,
+    "oldHostPid": 27620,
+    "oldMainPid": 28112,
+    "oldPidsGone": true
+  },
+  "desktopProfileAfterRestart": {
+    "dependency": "link:D:/Learning/College/self/神奇妙妙小道具/dsh-eta-guard",
+    "bundlePresent": true,
+    "bundleCount": 20,
+    "installedLibMatchesRepo": true,
+    "installedLibSha256": "409BB4E47983AD5B3052402FBE6DE2EAF023C77CA6B550C86E9E213DA8686C2E",
+    "patchMentionsEta": false,
+    "note": "cordis.patch.yml 不含 dsh-eta-guard 条目，插件按默认配置运行"
+  },
+  "history": {
+    "path": "C:\\Users\\mine1\\.dsh\\eta-guard\\history.json",
+    "beforePostRestartCall": {
+      "size": 1658,
+      "modifiedLocal": "2026-12-17T13:55:09+08:00",
+      "entries": 11,
+      "liveFingerprintSamples": 4,
+      "liveFingerprintDurationsMs": [747, 726, 724, 740]
+    },
+    "afterPostRestartRetrySnapshot": {
+      "file": "docs/evidence/m5-history-after-restart.json",
+      "size": 1835,
+      "modifiedLocal": "2026-12-17T13:57:22+08:00",
+      "entries": 12,
+      "liveFingerprint": "pwsh:08a716cedbb7a394e16d485fa607810f8d3ac7b130aa562cc3a8863a9848fffc",
+      "liveFingerprintSamples": 5,
+      "liveFingerprintDurationsMs": [747, 726, 724, 740, 751]
+    }
+  },
+  "postRestartEta": {
+    "command": "Start-Sleep -Milliseconds 250; Write-Output 'eta-m5-live'",
+    "callWithoutTimeoutMs": {
+      "denied": true,
+      "error": "Error: ETA guard: this foreground `pwsh` call has 4 successful samples; E = 726 ms (median), p95 = 747 ms, and estimated threshold T = 5000 ms. No valid `timeoutMs` was given. Retry with an explicit `timeoutMs` at or below 5000 ms (for example `timeoutMs: 5000`), or run it with `run_in_background: true`. The call was not started, and no sample was recorded."
+    },
+    "retry": {
+      "timeoutMs": 5000,
+      "success": true,
+      "output": "eta-m5-live"
+    }
+  },
+  "conclusion": "用户手动重启后，dsh-eta-guard 仍加载，desktop profile 安装持久存在，history 中旧样本保留并在重启后的下一次调用立即触发 ETA 约束；timeoutMs=5000 重试成功。",
+  "stillNotExecuted": "实际卸载/禁用或恢复备份的回滚操作未执行；保留已安装并启用的交付状态。"
+}

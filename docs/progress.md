@@ -28,6 +28,7 @@
 | 2026-12-17 | M5 | 桌面端安装并启用当前包 | 经 CUA 在桌面 DSH「插件 → 添加插件」输入本地 `dsh-eta-guard` 目录 → 安装 → 立即启用；显示“已安装 dsh-eta-guard 0.1.0”并运行中。`package.json` 新增 `"dsh-eta-guard": "link:D:/…/dsh-eta-guard"`、bundles 19→20；`pnpm-lock.yaml` 更新；其余 3 个 profile 文件哈希未变。安装的 `lib/index.js` 哈希与仓库一致。设置卡显示全部 ETA 默认值，系统提示出现 Wait budget 说明。 | 活体验证 |
 | 2026-12-17 | M5 | 安装后桌面 ETA 活体验证 | 当前 desktop 会话同一无害 `pwsh` 命令 3 次成功后，第 4 次缺省 timeout 被 ETA 拒绝（3 samples, E=726ms, p95=747ms, T=5000ms）；`timeoutMs=5000` 重试成功并写样本。desktop `C:\Users\mine1\.dsh\eta-guard\history.json` 该指纹 4 条样本 `747/726/724/740ms`，只含元数据。证据见 [m5-live-verification.json](./evidence/m5-live-verification.json)、[m5-desktop-history-after.json](./evidence/m5-desktop-history-after.json)、[m5-plugin-detail.webp](./evidence/m5-plugin-detail.webp)。 | 回滚记录与文档 |
 | 2026-12-17 | M5 | 记录安装与回滚、最终 verify | 新增 [m5-install-rollback.md](./evidence/m5-install-rollback.md)、[m5-profile-after.json](./evidence/m5-profile-after.json)、[desktop-profile-before-m5.sha256](./evidence/desktop-profile-before-m5.sha256) 与预检日志；README 增加桌面安装/卸载说明；`just verify` exit 0，9 文件 168 测试通过（[m5-just-verify.txt](./evidence/m5-just-verify.txt)） | 提交并推送 |
+| 2026-12-17 | M5 | 用户手动重启 desktop 后复验 | 新 Host 创建于 13:56:10（PID 16284，端口 59011），旧 main/host PID 28112/27620 已退出；desktop profile 仍含 `link:` 依赖与 bundle（20 个），安装的 lib/index.js 哈希与仓库一致；`history.json` 11 条/目标指纹 4 样本（`747/726/724/740ms`）保留。重启后同一命令缺省 `timeoutMs` 立即被 ETA 拒绝（4 samples，E=726，T=5000）；`timeoutMs=5000` 重试成功并形成 5 条样本（[m5-history-after-restart.json](./evidence/m5-history-after-restart.json)）。证据：[m5-restart-verification.json](./evidence/m5-restart-verification.json) | 更新证据并提交 |
 
 ## M0 工具链
 
@@ -358,11 +359,17 @@
   `747/726/724/740 ms`。history 只含 version/salt/指纹/耗时/时间戳，无命令原文/workdir/输出。
   记录见 [m5-live-verification.json](./evidence/m5-live-verification.json)、
   [m5-desktop-history-after.json](./evidence/m5-desktop-history-after.json)。
-- **未重启完整 desktop 应用**：当前活动的 DSH 会话运行在同一个 desktop Host 进程中，重启会中断
-  本次交付中的会话；插件通过插件页「立即启用」已在当前 Host 实际加载并完成上述 ETA 活体验证。
-  跨进程历史/设置保留由 M4 的隔离 0.3.0-rc.2 真宿主重启探针验证；安装持久化由 desktop
-  `package.json`/`pnpm-lock.yaml` 写入确认。未在 desktop 重复执行 M4 的 52 项全矩阵；安装的
-  `lib/index.js` 与 M4 通过检查的构建哈希相同。
+- 用户随后**手动重启了完整 desktop 应用**（新 Host 创建于 `2026-12-17 13:56:10 +08:00`）。
+  重启后核对（[m5-restart-verification.json](./evidence/m5-restart-verification.json)）：旧
+  main/host PID 28112/27620 已退出，新 main PID 3356、Host PID 16284（端口 59011）；
+  desktop profile 仍含 `link:` 依赖和 `dsh-eta-guard` bundle（20 个），安装的 `lib/index.js`
+  哈希与仓库一致；重启前 `history.json` 为 11 条/`eta-m5-live` 指纹 4 样本
+  （`747/726/724/740ms`），重启后仍存在。重启后的同一命令缺省 `timeoutMs` 立即再次被
+  ETA 拒绝（`4 successful samples; E=726ms; p95=747ms; T=5000ms`）；`timeoutMs=5000`
+  重试再次成功，之后该指纹 5 条样本（`747/726/724/740/751ms`，
+  [m5-history-after-restart.json](./evidence/m5-history-after-restart.json)）。
+- 未在 desktop 重复执行 M4 的 52 项全矩阵；安装的 `lib/index.js` 与 M4 通过检查的构建哈希
+  相同。实际卸载/禁用或恢复备份的回滚操作仍未执行，保留已安装并启用的交付状态。
 
 ### 回滚
 

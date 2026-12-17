@@ -78,10 +78,18 @@
 - 真实 desktop 历史文件 `C:\Users\mine1\.dsh\eta-guard\history.json` 中该指纹样本数为 4，
   耗时 `747/726/724/740 ms`（与拒绝理由和重试一致）；文件为
   `version/salt/entries(durationMs,timestamp)` 元数据，无命令原文/workdir/输出；
-- 此后桌面关闭/卸载、恢复备份等未执行（保留已安装并启用的交付状态）。完整 desktop 应用
-  重启也未执行：当前活动的 DSH 会话运行在同一个 desktop Host 进程里，重启会中断正在进行的
-  M5 操作。跨进程重启的历史/设置保留已在 M4 的隔离 0.3.0-rc.2 真宿主探针中验证；
-  安装持久化由本次 desktop 的 `package.json`/`pnpm-lock.yaml` 写入确认。
+- 用户随后**手动重启了完整 desktop 应用**（新 Host 创建于 `2026-12-17 13:56:10 +08:00`）。
+  重启后核对见 [m5-restart-verification.json](./m5-restart-verification.json)：旧主进程/Host
+  PID `28112`/`27620` 已退出；新主进程 PID `3356`、新 Host PID `16284`（GUI 端口 `59011`）。
+  desktop profile 仍存在 `link:` 依赖与 `dsh-eta-guard` bundle（20 个），安装的
+  `lib/index.js` 哈希仍与仓库一致；`C:\Users\mine1\.dsh\eta-guard\history.json` 仍含
+  `eta-m5-live` 指纹的 4 条样本（`747/726/724/740 ms`）。
+- 重启后的同一命令缺省 `timeoutMs` 立即再次被 ETA 拒绝：
+  `4 successful samples; E = 726 ms (median), p95 = 747 ms, T = 5000 ms`；带
+  `timeoutMs=5000` 重试再次成功输出 `eta-m5-live`。重试后该指纹为 5 条样本
+  （`747/726/724/740/751 ms`，[m5-history-after-restart.json](./m5-history-after-restart.json)），
+  证明重启后插件仍被加载、实时读取持久化 history 并按配置生效。
+- 实际的桌面卸载、禁用或“恢复备份→重启”回滚未执行，保留已安装并启用的交付状态。
 
 ## 回滚步骤（已准备；本次未对已交付安装执行卸载）
 
@@ -110,6 +118,8 @@
 - 备份完整性与可恢复性已核对：5 个备份副本与安装前原件 SHA-256 一致；安装后仅
   `package.json`、`pnpm-lock.yaml` 改变，其余快照文件未变，因此按上述步骤恢复可回到安装前
   manifest 与配置。
-- 本次**没有实际点击卸载**来保留用户要求的已安装交付状态；也没有在活动 Host 上执行
-  “关闭进程→恢复备份→重启”演练（避免中断正在交付的会话）。`scratch` profile 上的
-  remove/add 循环（M4 前刷包）与重启历史验证证明该插件可从 manifest 移除/重装并重新加载。
+- 用户已手动完成一次完整 desktop 重启，并已在重启后复验插件加载、设置与 history 保留
+  （见 [m5-restart-verification.json](./m5-restart-verification.json)）。
+- 本次仍**没有实际点击卸载或恢复备份**来保留已安装交付状态；也没有执行“恢复备份→重启”
+  的回滚演练。`scratch` profile 上的 remove/add 循环（M4 前刷包）与重启历史验证证明该插件
+  可从 manifest 移除/重装并重新加载；备份 5 文件与安装前哈希仍可随时用于回滚。

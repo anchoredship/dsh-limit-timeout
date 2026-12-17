@@ -32,7 +32,7 @@
       "detailScreenshot": "docs/evidence/m5-plugin-detail.webp"
     },
     "profileAfter": "docs/evidence/m5-profile-after.json",
-    "note": "点击立即启用后插件在当前 desktop Host 中立即加载并显示运行中；未执行完整 desktop 应用重启，以免中断当前活动会话。跨进程重启的历史/设置保留由 M4 scratch 真宿主重启探针验证，安装持久化由 desktop package.json/pnpm-lock 验证。"
+    "note": "点击立即启用后插件在当前 desktop Host 中立即加载并显示运行中。用户随后手动重启了完整 desktop 应用，重启后的复验见 docs/evidence/m5-restart-verification.json。"
   },
   "liveEta": {
     "tool": "pwsh",
