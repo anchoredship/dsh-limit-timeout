@@ -14,6 +14,9 @@
 | 2026-12-17 | M1 | 设置页加 ETA 分组 | 新增启用开关、factor/最少样本数/尾部系数/上下限/样本窗口/保留天数输入、统计量枚举选择，中文/英文标签与推荐范围提示、单位、覆盖标记/重置、非法值和保存失败文案 | 补测试 |
 | 2026-12-17 | M1 | 测试与构建 | `just verify` exit 0：TypeScript 通过；Host/Client 构建通过；6 个测试文件 76 个测试通过（其中 `settings.test.ts` 45 个、`runtime.test.ts` 6 个）；`check-client` 通过；`pnpm pack --dry-run` 显示 `dsh-eta-guard@0.1.0` | 真实宿主验证 |
 | 2026-12-17 | M1 | 真实 0.3.0-rc.2 设置页验证 | 隔离 `DSH_HOME=.dsh-test`、scratch profile 从 web 模板创建；真实页面显示新分组；合法保存写入 `cordis.patch.yml`；`factor=0` 被客户端拦截；`minEstimateMs>maxBudgetMs` 被 Host 拒绝且 patch 哈希不变；重启服务后字段保留；保存后不重启即更新（服务 PID 未变）。证据见 [m1-settings-verification.md](./evidence/m1-settings-verification.md) | 提交并同步 |
+| 2026-12-17 | M2 | 实现估算器纯函数 | 新增 `src/estimator.ts`：最近秩分位（median/p90/p95）、`estimateStat`、`clamp`、四舍五入后 clamp 的 `computeThreshold`、样本不足返回 learning；无 IO/Cordis | 实现历史账本 |
+| 2026-12-17 | M2 | 实现历史账本 | 新增 `src/history.ts`：规范化命令/workdir + 随机盐 HMAC-SHA256 指纹；JSON 只含 salt/指纹/耗时/时间戳；动态 sampleWindow/retentionDays；原子写、进程内按路径串行、条目/样本/文件大小上限、损坏降级 | 补测试 |
+| 2026-12-17 | M2 | 运行 M2 测试与 verify | 新增 23 个 estimator 测试、29 个 history 测试；`just verify` exit 0，8 文件 128 测试通过；日志 [m2-just-verify.txt](./evidence/m2-just-verify.txt)；M2 模块尚未接入 `src/index.ts`，运行时不发提醒、不改 UI | 进入 M3 运行时接入 |
 
 ## M0 工具链
 
@@ -120,3 +123,61 @@
 - 历史账本、指纹、估算器与运行时 `timeoutMs` 约束属于 M2/M3，尚未在 M1 实现。
 - 未对 `desktop` profile 做任何安装或修改；真实验证只使用 `.dsh-test` 隔离目录与临时端口 52891，
   测试结束已停止 scratch web 与无头 Edge。
+
+## M2 历史账本与估算器
+
+> 状态：纯模块与测试已完成（`just verify` exit 0，128 个测试通过）；**尚未接入 `src/index.ts`**，
+> 不改变当前运行时行为、UI 或构建产物。M3 才接入 `tools/pre-execute` / `tools/execute` 与 `enabled` 门控。
+
+### 文件
+
+- `src/estimator.ts` + `tests/estimator.test.ts`（23 个测试）
+- `src/history.ts` + `tests/history.test.ts`（29 个测试）
+
+### 估算器契约（`src/estimator.ts`）
+
+- 分位数明确采用**最近秩法**：升序样本第 `ceil(p × n)` 个值；偶数个样本的 median 取较低
+  中位数（20 个样本时 median=第 10 个、p90=第 18 个、p95=第 19 个）；3 个样本的 p95 为最大值。
+  无效/负数/非有限样本被忽略，不修改输入数组。
+- `computeThreshold(samples, policy)`：
+  - 有效样本少于 `minSamples`：只返回 `{status:'learning', sampleCount, requiredSamples}`，
+    不返回估算/阈值；
+  - 足够时返回 `{status:'ready', sampleCount, estimateMs, p95Ms, thresholdMs}`；
+  - 计算：`factorTerm = round(factor × E)`；`tailFactor === 0 ? 0 : round(tailFactor × p95)`；
+    `raw = max(factorTerm, tailTerm)`；`T = round(clamp(raw, minEstimateMs, maxBudgetMs))`；
+  - `factor`/`tailFactor` 的极端乘积溢出为正无穷时由 `maxBudgetMs` 压回；
+    测试覆盖 0/1/2/3 样本、三个统计量、factor/tailFactor、`tailFactor=0`、四舍五入、上下限相等、
+    溢出/下溢和非法配置。
+- `clamp`/其他非法配置抛出 `RangeError`；该模块无文件、网络或 Cordis 依赖。
+
+### 账本契约（`src/history.ts`）
+
+- **指纹**：`toolName + ":" + HMAC-SHA256(salt, normalizedCommand + "\n" + normalizedWorkdir)`。
+  salt 为每个账本随机 32 字节（base64url），随账本保存。`normalizeCommand` 只统一
+  CRLF/CR→LF、移除 BOM 与首尾空白；**不折叠内部空白、不改引号/字符串内容**。`normalizeWorkdir`
+  对 Windows 盘符/UNC 路径统一分隔符、normpath、去尾斜杠并转小写；POSIX 保留大小写。
+- **隐私**：磁盘 JSON 顶层只有 `version`、`salt`、`entries`；每个指纹条目只有 `samples`，
+  每条样本只有 `durationMs`、`timestamp`。不存命令原文、workdir、stdout/stderr、凭据或输出；
+  测试用带 `sk-...` 和敏感目录名的命令验证磁盘文件不含这些字符串。
+- **位置**：`defaultHistoryPath()` 默认返回 `$DSH_HOME/eta-guard/history.json`（DSH_HOME 缺省时
+  `~/.dsh/eta-guard/history.json`）；与 M0 文档的插件自有目录回退一致，路径可由测试/调用方覆盖。
+- **读取/清理**：`lookup()`/`lookupDurations()` 每次读取当前策略（`policy` 可为读取函数），
+  应用 `retentionDays` 与 `sampleWindow`；旧样本被过滤，不修改磁盘直到下一次写入。
+- **写入**：`recordSuccess()` 在模块级按绝对路径的 Promise 队列中串行；每次读当前文件→清理→追加
+  →应用上限→写同目录唯一临时文件→`fsync`→原子 `rename`。同路径并发（包括多个 store 实例）
+  不丢样本；测试中 25 并发记录完整保留，无 `.tmp` 残留。
+- **有界**：每指纹 `sampleWindow` 同时受固定上限 `MAX_SAMPLES_PER_FINGERPRINT=5000` 截断；
+  整个库 `MAX_HISTORY_ENTRIES=2000`、`MAX_HISTORY_FILE_BYTES=2 MiB`。超出条目数时按最近时间
+  丢弃最久未更新指纹；超出文件大小时优先保留最近指纹，必要时从最旧样本开始裁剪，仍保留最新样本。
+  `maxEntries`/`maxFileBytes` 可在测试中注入更小值验证。
+- **错误容忍**：缺文件查询返回 `[]` 且不创建文件；损坏 JSON、错误 version/salt/entries、超大文件、
+  非普通文件或读取错误均降级为空并给出不含命令的警告；下一次成功写入重建/覆盖合法账本。
+  非法耗时/输入返回 `{recorded:false, reason}`；写入失败（如路径被目录占用）返回
+  `{recorded:false, reason:'io-error'}`，不抛出、不阻塞工具执行。
+
+### M2 验证
+
+- `just verify` exit 0：TypeScript 通过；构建、`check-client`、`pnpm pack --dry-run` 通过；
+  8 个测试文件、128 个测试通过（estimator 23、history 29，原有 76 个无回归）。
+- 完整日志：[m2-just-verify.txt](./evidence/m2-just-verify.txt)。
+- 代码随本阶段提交落地；下一步 M3 从这里接入运行时。
