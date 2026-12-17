@@ -1,0 +1,64 @@
+just typecheck
+pnpm exec tsc --noEmit
+just build
+pnpm exec tsdown --config tsdown.host.config.ts
+ℹ tsdown v0.22.14 powered by rolldown v1.2.8
+ℹ config file: D:\Learning\College\self\神奇妙妙小道具\dsh-eta-guard\tsdown.host.config.ts 
+ℹ entry: src/index.ts
+ℹ target: es2022
+ℹ tsconfig: tsconfig.json
+ℹ Build start
+ℹ Cleaning 6 files
+ℹ lib\index.js      19.17 kB │ gzip:  6.97 kB
+ℹ lib\index.js.map  41.34 kB │ gzip: 12.63 kB
+ℹ lib\index.d.ts     1.56 kB │ gzip:  0.64 kB
+ℹ 3 files, total: 62.08 kB
+✔ Build complete in 2940ms
+pnpm exec tsdown --config tsdown.client.config.ts
+ℹ tsdown v0.22.14 powered by rolldown v1.2.8
+ℹ config file: D:\Learning\College\self\神奇妙妙小道具\dsh-eta-guard\tsdown.client.config.ts 
+ℹ entry: src/client/index.ts
+ℹ target: es2022
+ℹ tsconfig: tsconfig.json
+ℹ Build start
+ℹ lib\client.js      15.06 kB │ gzip: 5.36 kB
+ℹ lib\client.js.map  28.88 kB │ gzip: 9.12 kB
+ℹ 2 files, total: 43.94 kB
+✔ Build complete in 60ms
+pnpm test
+$ vitest run
+
+ RUN  v3.2.7 D:/Learning/College/self/神奇妙妙小道具/dsh-eta-guard
+
+ ✓ tests/session-limits.test.ts (4 tests) 7ms
+ ✓ tests/suppress.test.ts (5 tests) 12ms
+ ✓ tests/limits.test.ts (15 tests) 14ms
+ ✓ tests/format.test.ts (1 test) 3ms
+ ✓ tests/settings.test.ts (4 tests) 7ms
+ ✓ tests/runtime.test.ts (5 tests) 33ms
+
+ Test Files  6 passed (6)
+      Tests  34 passed (34)
+   Start at  10:35:40
+   Duration  1.75s (transform 727ms, setup 0ms, collect 1.50s, tests 76ms, environment 3ms, prepare 2.35s)
+
+just check-client
+node scripts/check-client.mjs
+dsh-limit-timeout: client loader registration ok
+pnpm pack --dry-run
+package: dsh-limit-timeout@0.1.0
+Tarball Contents
+cordis.patch.yml
+dsh-plugin.naming.json
+lib/client.js
+lib/client.js.map
+lib/index.d.ts
+lib/index.js
+lib/index.js.map
+LICENSE
+package.json
+README.md
+Tarball Details
+dsh-limit-timeout-0.1.0.tgz
+
+[exit code: 0]

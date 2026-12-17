@@ -1,0 +1,19 @@
+pnpm test
+$ vitest run
+
+ RUN  v3.2.7 D:/Learning/College/self/神奇妙妙小道具/dsh-eta-guard
+
+ ✓ tests/session-limits.test.ts (4 tests) 8ms
+ ✓ tests/limits.test.ts (15 tests) 14ms
+ ✓ tests/format.test.ts (1 test) 6ms
+ ✓ tests/suppress.test.ts (5 tests) 11ms
+ ✓ tests/settings.test.ts (4 tests) 9ms
+ ✓ tests/runtime.test.ts (5 tests) 40ms
+
+ Test Files  6 passed (6)
+      Tests  34 passed (34)
+   Start at  10:34:44
+   Duration  1.53s (transform 667ms, setup 0ms, collect 1.38s, tests 88ms, environment 3ms, prepare 2.32s)
+
+
+[exit code: 0]

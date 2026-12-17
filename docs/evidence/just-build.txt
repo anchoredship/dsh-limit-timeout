@@ -1,0 +1,26 @@
+pnpm exec tsdown --config tsdown.host.config.ts
+ℹ tsdown v0.22.14 powered by rolldown v1.2.8
+ℹ config file: D:\Learning\College\self\神奇妙妙小道具\dsh-eta-guard\tsdown.host.config.ts 
+ℹ entry: src/index.ts
+ℹ target: es2022
+ℹ tsconfig: tsconfig.json
+ℹ Build start
+ℹ Cleaning 6 files
+ℹ lib\index.js      19.17 kB │ gzip:  6.97 kB
+ℹ lib\index.js.map  41.34 kB │ gzip: 12.63 kB
+ℹ lib\index.d.ts     1.56 kB │ gzip:  0.64 kB
+ℹ 3 files, total: 62.08 kB
+✔ Build complete in 3431ms
+pnpm exec tsdown --config tsdown.client.config.ts
+ℹ tsdown v0.22.14 powered by rolldown v1.2.8
+ℹ config file: D:\Learning\College\self\神奇妙妙小道具\dsh-eta-guard\tsdown.client.config.ts 
+ℹ entry: src/client/index.ts
+ℹ target: es2022
+ℹ tsconfig: tsconfig.json
+ℹ Build start
+ℹ lib\client.js      15.06 kB │ gzip: 5.36 kB
+ℹ lib\client.js.map  28.88 kB │ gzip: 9.12 kB
+ℹ 2 files, total: 43.94 kB
+✔ Build complete in 43ms
+
+[exit code: 0]
