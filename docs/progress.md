@@ -20,6 +20,10 @@
 | 2026-12-17 | M3 | 实现路径 B 运行时模块 | 新增 `src/runtime-guard.ts`：读取 bash/pwsh 前台调用与 workdir，纯函数 `evaluateEtaGuard` 按 T/会话上限/显式 `timeoutMs≤T` 判定；`tools/execute` 包装器只在成功前台结果时记样本；无定时器/中途注入 | 接入 Host apply |
 | 2026-12-17 | M3 | 接入历史账本与实时设置 | `src/index.ts` 构造 `HistoryStore`（`$DSH_HOME/eta-guard/history.json`），sampleWindow/retentionDays 每次取实时设置；从 `workingDirectory.get(session)` 取 cwd；注册第二个 `tools/pre-execute` 与 `tools/execute`，保留原等待上限监听器和 guard | 补假工具/假时钟测试 |
 | 2026-12-17 | M3 | 运行 M3 测试与 verify | 新增 `tests/runtime-guard.test.ts` 39 个测试；`tests/runtime.test.ts` 增至 7 个；`just verify` exit 0，9 文件 168 测试通过；日志 [m3-just-verify.txt](./evidence/m3-just-verify.txt) | 更新文档并提交 |
+| 2026-12-17 | M4 | 刷新隔离 scratch 安装与探针 | 用 `dsh plugin --profile scratch remove/add file:…` 重装后，安装 `lib/index.js` 哈希与仓库一致；临时 `--patch` 探针通过真实 `ctx.agents.create`（standard preset `agentPresets.mount`）和 `ctx.tools.execute` 驱动真实 0.3.0-rc.2 tools 管线；未使用模型凭据/未动 desktop | 运行真宿主矩阵 |
+| 2026-12-17 | M4 | 真宿主学习→ETA 拒绝→≤T重试→原生转后台 | 真实 `pwsh` 成功样本落盘；3 样本后缺省 timeout 被拒（T=1550），第 4 次显式 `timeoutMs=1550` 成功；promotion 返回 `kind:'promoted'` 与 `[still running after 982ms; moved to background job pwsh-0c3aea0c37c54b21]`，promoted 不记样本；`job_output` 回收成功 | 验证失败/取消/workdir/旧行为 |
+| 2026-12-17 | M4 | 真宿主失败/取消/workdir/enabled/热更新/重启 | 52/52 检查通过（[m4-real-host-result.jsonl](./evidence/m4-real-host-result.jsonl)）；失败 exit 7、AbortError 不记样本；不同 workdir 独立指纹；旧等待上限先拒绝 70000、ETA 拒绝 30000；enabled=false 停约束与样本、旧等待上限仍生效；factor/stat/tail/min/max 热更新下一次 T 依次为 2175/2385/1193/725/5000/500；重启后历史 4 样本与设置保留且立即 T=500 拒绝。详见 [m4-verification.md](./evidence/m4-verification.md) | 文档、verify 与提交 |
+| 2026-12-17 | M4 | 记录 M4 验证与最终 verify | 新增 `docs/evidence/m4-*` 证据与验证报告；README/progress 更新；`just verify` exit 0（9 文件 168 测试通过），日志 [m4-just-verify.txt](./evidence/m4-just-verify.txt)；desktop profile 5 文件哈希仍全部一致 | 提交并推送 |
 
 ## M0 工具链
 
@@ -251,3 +255,62 @@
 - `desktop` profile 仍未安装/修改；M4 只使用 `.dsh-test` 一次性 scratch profile。
 - 路径 B 的到线结果仍是 DSH 原生 `[still running after Tms; moved to background job <jobId>]`，
   没有插件自定义的 call-id/E/样本数提醒；这是用户已确认的取舍。
+
+## M4 隔离真宿主集成验证
+
+### 环境与驱动
+
+- `DSH_HOME` 指向 `.dsh-test`，在 scratch profile 用官方 CLI 重新 `remove` / `add file:` 当前本地包；
+  安装后的 `lib/index.js` 哈希与仓库 `lib/index.js` 一致（M3 构建）。没有改动 `desktop` profile；
+  2026-12-17 验证前后 5 个 desktop 快照文件 SHA-256 全部一致。
+- 启动 scratch web 时用 `--patch` 临时加载测试探针（launcher 选项需在 `--port` 前）。
+  探针不调用模型/不需要 API Key：先等 settings 中 `dsh-eta-guard` 可用，再通过
+  `ctx.agents.create` 创建真实 Agent（`meta.agentPreset='standard'`，setup 中
+  `ctx.agentPresets.mount(agentCtx, presetId)`），用该 Agent 的 `ctx.tools.execute` 实际执行
+  `pwsh`、`job_output`，并真实 `dispose()`。真实工具列表包含 `pwsh`、`job_output` 与
+  `request_wait_extension`。
+- 首次用默认 `workspace-write` 运行真实 `pwsh` 时，Windows ACL 沙箱在测试工作目录的
+  `SetNamedSecurityInfoW` 授权失败（`SANDBOX_PREPARATION_FAILED`，命令未运行、无样本）。
+  根因是 scratch 测试目录的 ACL 授权；只在隔离 scratch 进程环境设
+  `DSH_PERMISSION_MODE=danger-full-access` 后重跑成功。未改插件代码，也未改 desktop profile。
+- 真宿主探针结果：**52 个检查全部通过，失败 0**；另做了一次同 `DSH_HOME` 的重启探针，确认历史
+  4 条样本与设置跨重启保留。服务器 stderr 为 0 字节；验证后关闭 scratch web，52892 端口已释放。
+  完整结果与未覆盖说明见 [m4-verification.md](./evidence/m4-verification.md)。
+
+### 真宿主覆盖摘要
+
+- 3 次真实成功 `pwsh` 学习样本（775/795/725 ms）写入 `history.json`；文件只有
+  salt/指纹/耗时/时间戳，无命令原文/workdir/输出；缺省 timeout 被 ETA 拒绝（3 samples, T=1550 ms），
+  被拒不写样本；显式 `timeoutMs=T` 重试成功写入第 4 条样本，下一次 T 变为 1450 ms。
+- promotion 命令学习样本 495/476/491 ms（T=982 ms），flag 让同文本命令睡眠 `T+1200` 后带
+  `timeoutMs=982` 调用：返回 `kind:'promoted'`、原生
+  `[still running after 982ms; moved to background job pwsh-0c3aea0c37c54b21]`；promoted 不记样本，
+  随后真实 `job_output` 返回 `eta-m4-promo` 和 `[status: completed, exit code: 0]`。
+- 失败 exitCode 7 与真实 AbortController 取消（`AbortError/ABORTED`）都不写成功样本；
+  同一命令在 `work` / `work-other` 两目录指纹不同且样本隔离。
+- 既有等待上限仍先拒绝 `timeoutMs=70000`（60000 上限），不出现 ETA 理由；`timeoutMs=30000`
+  在会话上限内但高于 T 时由 ETA 拒绝。`enabled=false` 时 ready 命令无 timeout 也成功、
+  样本数不变、新命令不写历史，同时旧等待上限仍生效；重新 `enabled=true` 下一次立即恢复 ETA 拒绝。
+- 无重启 hot update 后，下一次拒绝理由的 T 精确匹配独立公式：`factor=3` → 2175，
+  `estimateStat=p95` → 2385，`factor=1+median+tail=1.5`（tail 主导）→ 1193，`tailFactor=0` → 725，
+  `minEstimateMs=5000` → 5000，`maxBudgetMs=500` → 500。
+- 重启探针读回设置（enabled=true, factor=1, median, maxBudget=500 等）并立即拒绝同一命令：
+  `4 successful samples; E=725; T=500`；拒绝前后 history 文件哈希一致（未写样本）。
+- `request_wait_extension` 在真实 Agent 工具列表中，但其用户审批点击链路未在本自动探针驱动；
+  模型真实对话/自动重试也未驱动（tool-call 块由探针注入）。真实等待上限拒绝/优先级已实测，
+  审批状态机与并发由 M3 的单元/假工具测试覆盖。`min>max` 保存拒绝由 M1 设置页真实测试覆盖。
+
+### M4 证据
+
+- [m4-verification.md](./evidence/m4-verification.md)、
+  [m4-real-host-result.jsonl](./evidence/m4-real-host-result.jsonl)、
+  [m4-real-host-summary.json](./evidence/m4-real-host-summary.json)、
+  [m4-history-after.json](./evidence/m4-history-after.json)、
+  [m4-restart-result.jsonl](./evidence/m4-restart-result.jsonl)、
+  探针脚本 [m4-probe.mjs](./evidence/m4-probe.mjs) / [m4-restart-probe.mjs](./evidence/m4-restart-probe.mjs)。
+- `just verify` exit 0（9 文件 168 测试；`check-client` 与 pack 预览通过），日志
+  [m4-just-verify.txt](./evidence/m4-just-verify.txt)。
+
+### 下一步
+
+- M5 打包、安装与回滚：最终安装前需要用户确认；不要直接操作 desktop profile。当前 scratch 安装只用于 M4。

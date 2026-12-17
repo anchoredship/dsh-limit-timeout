@@ -3,7 +3,7 @@
 限制 DSH agent 单次工具调用可以让调用方等待多久，并提供基于历史命令耗时的 ETA 守护设置。
 
 > 当前分支是独立开发副本，包名与 bundle entry id 已改为 `dsh-eta-guard`。
-> M1 已落地全部 ETA 配置字段、Host 校验与中英文设置页；M2 完成历史账本与估算器；M3 已把路径 B 的 ETA 前置约束与成功耗时采集接入 Host 运行时。
+> M1 已落地全部 ETA 配置字段、Host 校验与中英文设置页；M2 完成历史账本与估算器；M3 已把路径 B 的 ETA 前置约束与成功耗时采集接入 Host 运行时；M4 已在隔离的 0.3.0-rc.2 scratch profile 中完成 52 项真宿主工具管线检查与重启检查（见 [docs/evidence/m4-verification.md](docs/evidence/m4-verification.md)）。
 
 ## 它解决什么
 
