@@ -11,11 +11,13 @@ import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-settings'
 import type {} from '@deepseek-ai/dsh-system-prompt'
-import type {} from '@deepseek-ai/dsh-tools'
+import type { ToolExecution } from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/dsh-user-approval'
 import { createRequestWaitExtensionTool } from './extension-tool.ts'
+import { HistoryStore, defaultHistoryPath } from './history.ts'
 import { createWaitGuardListener, decideWaitGuard } from './intercept.ts'
 import { describeWaitBudget } from './limits.ts'
+import { createEtaRuntime } from './runtime-guard.ts'
 import { SessionWaitLimits } from './session-limits.ts'
 import { type LimitTimeoutConfig, readLimitTimeoutSettings, validateLimitTimeoutSettings } from './settings.ts'
 import { PLUGIN_ID, type LimitTimeoutSettings } from './shared.ts'
@@ -80,6 +82,38 @@ export function apply(ctx: Context, config: LimitTimeoutConfig): void {
   const policy = { settings: readSettings, sessionLimits, log }
   ctx.tools.register(createRequestWaitExtensionTool(ctx, policy))
   ctx.on('tools/pre-execute', createWaitGuardListener(policy), { prepend: true })
+
+  const history = new HistoryStore({
+    filePath: defaultHistoryPath(),
+    policy: () => {
+      const current = readSettings()
+      return { sampleWindow: current.sampleWindow, retentionDays: current.retentionDays }
+    },
+    warn: message => { ctx.logger.warn('%s: %s', PLUGIN_ID, message) },
+  })
+  const sessionCwd = (exec: ToolExecution): string | undefined => {
+    // 服务可能在 apply() 之后才挂载, 每次按调用读取, 且只做无 I/O 的当前目录查询.
+    const workingDirectory = ctx.get('workingDirectory') as { get(session: object): string } | undefined
+    if (exec.agent === undefined || workingDirectory === undefined) return undefined
+    try {
+      return workingDirectory.get(exec.agent.session)
+    } catch {
+      return undefined
+    }
+  }
+  const etaRuntime = createEtaRuntime({
+    settings: readSettings,
+    history,
+    sessionLimits,
+    waitPolicy: policy,
+    sessionCwd,
+    log,
+  })
+  // 现有等待上限监听器优先; ETA 监听器也前置, 以免普通策略先返回 ask 时漏掉约束.
+  // 两者先后顺序不影响结果: ETA 会先检查现有等待上限是否本来就会拒绝.
+  ctx.on('tools/pre-execute', etaRuntime.beforeExecute, { prepend: true })
+  ctx.on('tools/execute', etaRuntime.aroundExecute)
+
   // 下游策略可能提前允许, 或者审批期间配置发生变化. 派发前以最新预算复核.
   ctx.tools.guard(exec => {
     const decision = decideWaitGuard(exec, policy)

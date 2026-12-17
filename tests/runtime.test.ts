@@ -57,7 +57,11 @@ function stubContext(approval?: { request: () => Promise<string> }): StubContext
   const ctx = {
     fiber,
     logger: { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn() },
-    get: (name: string) => name === 'approval' ? approval : undefined,
+    get: (name: string) => name === 'approval'
+      ? approval
+      : name === 'workingDirectory'
+        ? { get: () => 'D:\\Projects\\App' }
+        : undefined,
     systemPrompt: { context: (section: { text: typeof text }) => { text = section.text } },
     inject: (deps: string[], callback: (scope: unknown) => void) => {
       if (deps.every(dep => dep === 'systemPrompt')) callback(ctx)
@@ -87,14 +91,23 @@ function bashExecution(timeoutMs: number): ToolExecution {
 }
 
 describe('apply', () => {
-  it('导出插件名并注册申请工具与两个策略监听器', () => {
+  it('导出插件名并注册申请工具、等待上限/ETA 策略与执行包装器', () => {
     const stub = stubContext()
     apply(stub.ctx, config())
     expect(name).toBe('dsh-eta-guard')
     expect(stub.tools.map(tool => tool.name)).toContain(REQUEST_WAIT_EXTENSION_TOOL)
-    expect(stub.listeners['tools/pre-execute']).toHaveLength(1)
+    expect(stub.listeners['tools/pre-execute']).toHaveLength(2)
+    expect(stub.listeners['tools/execute']).toHaveLength(1)
     expect(stub.listeners['agent/pre-step']).toHaveLength(1)
     expect(stub.listeners['internal/config']).toHaveLength(1)
+  })
+
+  it('ETA 监听器遵循 enabled 门控, 禁用时不读取历史直接放行', async () => {
+    const stub = stubContext()
+    apply(stub.ctx, config({ enabled: false }))
+    const etaListener = stub.listeners['tools/pre-execute'][1] as unknown as PreExecuteListener
+    const decision = await etaListener(bashExecution(30_000), () => Promise.resolve({ kind: 'allow' }))
+    expect(decision).toEqual({ kind: 'allow' })
   })
 
   it('internal/config 校验候选配置的跨字段关系, 不干扰其他 fiber', () => {

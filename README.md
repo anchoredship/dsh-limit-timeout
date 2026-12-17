@@ -3,7 +3,7 @@
 限制 DSH agent 单次工具调用可以让调用方等待多久，并提供基于历史命令耗时的 ETA 守护设置。
 
 > 当前分支是独立开发副本，包名与 bundle entry id 已改为 `dsh-eta-guard`。
-> M1 已落地全部 ETA 配置字段、Host 校验与中英文设置页；M2 已完成历史账本与估算器纯模块；运行时约束在 M3 接入。
+> M1 已落地全部 ETA 配置字段、Host 校验与中英文设置页；M2 完成历史账本与估算器；M3 已把路径 B 的 ETA 前置约束与成功耗时采集接入 Host 运行时。
 
 ## 它解决什么
 
@@ -13,7 +13,7 @@
   时间，改用后台执行 (`run_in_background: true` + `job_output`)，或者调用
   `request_wait_extension` 向你申请提升。
 - 申请走 DSH 原生审批通道，由你决定是否批准；批准后只对当前进程内的这个会话生效。
-- ETA 守护字段用于配置“历史耗时估算 → 告警阈值”的策略。M1 把这些字段放进 Host Config 与设置卡片；M2 实现了账本/估算器模块；实际采集与运行时检查在 M3 接入。
+- ETA 守护字段用于配置“历史耗时估算 → 告警阈值”的策略：成功前台命令会累积耗时样本；样本达到 `minSamples` 后，`bash` / `pwsh` 前台调用必须显式声明不超过估算阈值 `T` 的 `timeoutMs`，否则调用会在执行前被拒绝并提示重试或转后台。
 
 ## 安装
 
@@ -31,8 +31,8 @@ web 与 desktop 两个 profile 跑的是同一套 Web 应用，桌面端只是�
 
 ## 设置
 
-设置界面位于插件页的 `dsh-eta-guard` 配置卡片，包含全部字段，其中全局默认等待
-上限是日常唯一需要改的值；ETA 守护字段在卡片下半部分的独立分组中。
+设置界面位于插件页的 `dsh-eta-guard` 配置卡片，包含全部字段；全局等待上限与
+ETA 守护字段在卡片下半部分的独立分组中。
 
 这一页是草稿式编辑: 改动不会立即生效, 有未保存改动时 "保存" 按钮才可用;
 保存是一次原子写入, 离开页面或重新加载会丢弃未保存稿。保存时 Host 会按最新 schema 与
@@ -75,8 +75,18 @@ web 与 desktop 两个 profile 跑的是同一套 Web 应用，桌面端只是�
 - 每次拒绝都会以 info 级别记入 Host 日志, 包含工具名, 调用 id, 当前上限与是否已提升。
 - "屏蔽重复调用提醒" 在 `agent/pre-step` 过滤 `repeat-tool-reminder` 的注入消息: 只改
   变模型看到的内容, 会话日志与历史回放不受影响, 被过滤的条数记入 debug 日志。
-- ETA 的历史账本（`src/history.ts`）与估算器（`src/estimator.ts`）纯模块已在 M2 完成并测试，
-  但尚未接入运行时（M3）；契约与已选路线见 `docs/spikes.md`。
+- ETA 守护（路径 B）：`enabled=true` 时，`tools/execute` 测量普通前台 `bash`/`pwsh`
+  调用的实际耗时，仅在非错误、`kind:'foreground'`、`exitCode=0`、未超时/取消/停止时
+  写入成功样本。样本存于 `$DSH_HOME/eta-guard/history.json`（只含 salt、加盐指纹、
+  耗时、时间戳；不含命令、workdir、输出或凭据）。
+- 样本达到 `minSamples` 后，`tools/pre-execute` 按当前 `factor` / `estimateStat` /
+  `tailFactor` / `minEstimateMs` / `maxBudgetMs` 计算 `T`。当 `T` 不超过当前会话等待上限时，
+  前台 `bash`/`pwsh` 调用必须显式带 `timeoutMs`（允许小于或等于 `T`），否则拒绝并给出
+  `T`、样本数、重试方式与 `run_in_background: true` 替代方案。`T` 超过会话上限时完全交给
+  现有等待上限流程；`run_in_background: true` 不施加 ETA 约束，也不计样本。
+- 路径 B 不创建自定义定时器，也不注入自定义中途提醒。到达 `T` 仍运行时，由 DSH 原生
+  `pwsh`/`bash` 机制转后台并返回 `[still running after T ms; moved to background job <jobId>]`；
+  `kind:'promoted'` 只是转后台，不算成功样本。失败、取消、超时和后台启动同样不计成功样本。
 
 ## 边界
 
@@ -86,6 +96,9 @@ web 与 desktop 两个 profile 跑的是同一套 Web 应用，桌面端只是�
   自己的 `waitTimeoutMs` 决定, 默认配置下不受本插件约束; 需要严格限制就打开
   "要求显式声明等待时长"。
 - 提升不写入会话日志, 因此不可回放, 也不能跨进程保留。
+- ETA 守护 v1 只覆盖普通前台 `bash` / `pwsh` 调用；不改变其他工具，也不处理已经转后台的
+  job。首次从“学习中”进入约束阶段时，模型若未显式传 `timeoutMs` 会先被拒绝一次，重试即可；
+  这是路径 B 的既定取舍。
 
 ## 开发
 

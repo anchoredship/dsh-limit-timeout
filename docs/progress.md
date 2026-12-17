@@ -17,6 +17,9 @@
 | 2026-12-17 | M2 | 实现估算器纯函数 | 新增 `src/estimator.ts`：最近秩分位（median/p90/p95）、`estimateStat`、`clamp`、四舍五入后 clamp 的 `computeThreshold`、样本不足返回 learning；无 IO/Cordis | 实现历史账本 |
 | 2026-12-17 | M2 | 实现历史账本 | 新增 `src/history.ts`：规范化命令/workdir + 随机盐 HMAC-SHA256 指纹；JSON 只含 salt/指纹/耗时/时间戳；动态 sampleWindow/retentionDays；原子写、进程内按路径串行、条目/样本/文件大小上限、损坏降级 | 补测试 |
 | 2026-12-17 | M2 | 运行 M2 测试与 verify | 新增 23 个 estimator 测试、29 个 history 测试；`just verify` exit 0，8 文件 128 测试通过；日志 [m2-just-verify.txt](./evidence/m2-just-verify.txt)；M2 模块尚未接入 `src/index.ts`，运行时不发提醒、不改 UI | 进入 M3 运行时接入 |
+| 2026-12-17 | M3 | 实现路径 B 运行时模块 | 新增 `src/runtime-guard.ts`：读取 bash/pwsh 前台调用与 workdir，纯函数 `evaluateEtaGuard` 按 T/会话上限/显式 `timeoutMs≤T` 判定；`tools/execute` 包装器只在成功前台结果时记样本；无定时器/中途注入 | 接入 Host apply |
+| 2026-12-17 | M3 | 接入历史账本与实时设置 | `src/index.ts` 构造 `HistoryStore`（`$DSH_HOME/eta-guard/history.json`），sampleWindow/retentionDays 每次取实时设置；从 `workingDirectory.get(session)` 取 cwd；注册第二个 `tools/pre-execute` 与 `tools/execute`，保留原等待上限监听器和 guard | 补假工具/假时钟测试 |
+| 2026-12-17 | M3 | 运行 M3 测试与 verify | 新增 `tests/runtime-guard.test.ts` 39 个测试；`tests/runtime.test.ts` 增至 7 个；`just verify` exit 0，9 文件 168 测试通过；日志 [m3-just-verify.txt](./evidence/m3-just-verify.txt) | 更新文档并提交 |
 
 ## M0 工具链
 
@@ -181,3 +184,70 @@
   8 个测试文件、128 个测试通过（estimator 23、history 29，原有 76 个无回归）。
 - 完整日志：[m2-just-verify.txt](./evidence/m2-just-verify.txt)。
 - 代码随本阶段提交落地；下一步 M3 从这里接入运行时。
+
+## M3 运行时看门狗（路径 B）
+
+### 已落地
+
+- **运行时模块** `src/runtime-guard.ts`
+  - `readShellCall` 只接受 `bash`/`pwsh` 且 command 非空的参数；记录 `background`、显式
+    `timeoutMs` 与 `workdir`。
+  - `resolveCallWorkdir` 与工具参数语义一致：有绝对 workdir 用它，相对 workdir 基于 session
+    当前目录解析，缺省用 session 目录；无法确定时不查历史、不施加 ETA。
+  - `evaluateEtaGuard` 是纯函数：
+    - `enabled=false` 或非候选调用 → allow；
+    - 样本不足 `minSamples` → learning、allow；
+    - 样本足够 → `computeThreshold`；
+    - `T > sessionLimitMs` → 不做 ETA 约束，交给现有等待上限流程；
+    - `T <= 0` → 不做约束（避免要求无法满足的非正 `timeoutMs`）；
+    - `T <= sessionLimitMs` → 必须显式给出有限正数 `timeoutMs ≤ T`（用户已确认允许小于 T）；
+      否则 deny，理由包含工具名、样本数、E、p95、T、`timeoutMs` 重试示例与
+      `run_in_background: true` 替代方案，不含命令原文/workdir/输出。
+  - `successfulForegroundCwd(result)` 只在非错误、`kind:'foreground'`、`exitCode === 0`、
+    `timedOut === false`、`aborted === false` 且无 `stopped` 时返回权威 `cwd`。
+  - `createEtaRuntime` 返回两个监听器：
+    - `beforeExecute`：先检查现有等待上限是否本来就会拒绝（若会，交给原监听器拒绝并记日志，
+      ETA 不抢理由）；再检查设置/前台/workdir，查询 `history.lookupDurations` 并调用
+      `evaluateEtaGuard`；任何查询或计算错误只记日志并继续 `next()`，不阻塞调用。
+    - `aroundExecute`：只在 `enabled=true` 且是前台 bash/pwsh 时用局部变量测 `next()` 耗时；
+      `next()` 正常返回后才在成功前台结果上调用 `history.recordSuccess`（用结果的 cwd 生成指纹）；
+      失败、取消、`timedOut`、`stopped`、`promoted`、`background` 均不写样本；写账本失败/抛出只记日志，
+      仍返回原工具结果。未使用定时器或全局 call 状态，因此并发调用互不串扰，卸载也无需清理
+      资源（Cordis 自动移除 `ctx.on` 监听器）。
+- **Host 接线** `src/index.ts`
+  - 构造 `HistoryStore`：路径 `defaultHistoryPath()`，策略读取器每轮返回
+    `{ sampleWindow, retentionDays }`，警告经 `ctx.logger.warn` 输出；
+  - `sessionCwd` 每次调用从 `ctx.get('workingDirectory')` 取服务并调用无 I/O 的
+    `workingDirectory.get(agent.session)`（不缓存可能后挂载的服务）；
+  - ETA `tools/pre-execute` 注册为 `{ prepend: true }`（与现有等待上限监听器兼容，先后顺序
+    不影响结果：ETA 先判断现有等待上限本应拒绝则交给它）；`tools/execute` 包装器注册为普通
+    waterfall 监听器。原有 `tools/pre-execute` 等待上限、`ctx.tools.guard`、申请工具与提示
+    全部保留。
+  - M3 没有添加 UI 字段或修改设置页；没有新增运行时依赖/包。
+
+### 测试与验证
+
+- `tests/runtime-guard.test.ts`（39 个测试）覆盖：
+  - `readShellCall`/`resolveCallWorkdir`/`successfulForegroundCwd` 的参数与结果判定；
+  - `evaluateEtaGuard`：disabled、非候选、0/1/2 样本学习、`T > sessionLimit`、`T <= 0`、
+    显式值等于/小于 T、缺失/0/负数/NaN/Infinity/超 T、factor/tailFactor/estimateStat 热切换；
+  - pre-execute 监听器：学习中放行并查询正确指纹输入、拒绝理由、现有等待上限优先、enabled/
+    后台/无 workdir/非 shell 跳过、历史查询失败放行；
+  - execute 包装器：成功记录 cwd/耗时/命令、失败与取消/转后台不记、disabled 与执行中关闭
+    enabled 不记、next 抛错不记、账本失败不影响结果、并发各自计时；
+  - 与真实 `HistoryStore` + 假工具/假时钟的集成：三次成功学习 → 拒绝未传 timeout 的调用 →
+    被拒绝调用不写样本 → `timeoutMs=1200` 重试成功写入第 4 个样本 → 失败命令不写 → 不同
+    workdir 不混样本 → 后台不写。
+- `tests/runtime.test.ts` 增至 7 个：确认新监听器/包装器已注册，且 `enabled=false` 时 ETA
+  监听器直接放行。
+- `just verify` exit 0：9 个测试文件、168 个测试通过；`check-client` 与
+  `pnpm pack --dry-run` 通过；Host `lib/index.js` 已重新打包进新模块。
+  完整日志：[m3-just-verify.txt](./evidence/m3-just-verify.txt)。
+
+### 尚未覆盖 / 下一阶段
+
+- M3 只运行了假工具/假时钟与真实账本集成测试；真实 0.3.0-rc.2 的 `pwsh` 转后台、
+  `tools/execute` 实际结果形状与设置热更新留到 M4 隔离集成验证。
+- `desktop` profile 仍未安装/修改；M4 只使用 `.dsh-test` 一次性 scratch profile。
+- 路径 B 的到线结果仍是 DSH 原生 `[still running after Tms; moved to background job <jobId>]`，
+  没有插件自定义的 call-id/E/样本数提醒；这是用户已确认的取舍。

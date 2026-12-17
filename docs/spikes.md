@@ -235,7 +235,7 @@ Promotion 是**成功返回的工具结果**（不是 `isError`）；它不杀�
   - 对样本足够的普通前台 `pwsh`/`bash` 调用读当前配置与历史，得到 `T`；
   - 若 `T > 当前会话允许等待上限`：不做 ETA 约束，完全交给现有上限逻辑；
   - 若 `run_in_background: true`：不做 ETA 约束（v1 不覆盖长期后台任务）；
-  - 否则要求调用显式带 `timeoutMs` 且等于 `T`（或明确采用“不超过 T”的放宽，见 §5.3）；
+   - 否则要求调用显式带 `timeoutMs` 且 `≤ T`（用户在 M1 前已确认采用“不超过 T”的放宽）；
     未满足则拒绝，理由包含当前估算阈值、样本数、要求重试的 `timeoutMs` 与
     `run_in_background: true` 替代方案，不记录为成功样本；
   - 接受后模型会按原生机制在 `T` 到达且命令仍在跑时收到
@@ -245,7 +245,7 @@ Promotion 是**成功返回的工具结果**（不是 `isError`）；它不杀�
   canonical `value.kind === 'foreground'`、非错误、`exitCode === 0`、未 `timedOut`/`aborted`/`stopped`；
   失败、取消、`kind === 'promoted'`（只是转后台，命令尚未完成）、`kind === 'background'`
   都不应算成功耗时样本。是否把 promoted 的 `timeoutMs` 记作下界另议，v1 先不记以免污染。
-- 在进入 M1 前需确认：原生 promotion 文本不含 call-id/E/样本数，因此原验证矩阵中
+- 用户已确认：原生 promotion 文本不含 call-id/E/样本数，因此原验证矩阵中
   “提醒内容包含 call-id/E/样本数/T”的条目在路径 B 下改为
   “模型能看到原生 `still running after Tms; moved to background job <jobId>`，没有插件自定义提醒”。
   M3 的假计时器测试也相应改为“pre-execute 的放行/拒绝/边界”测试；真实时序留到 M4 核验。
@@ -253,13 +253,13 @@ Promotion 是**成功返回的工具结果**（不是 `isError`）；它不杀�
   `minSamples=3`、`tailFactor=1.5`、`minEstimateMs=5000`、`maxBudgetMs=1800000`、`sampleWindow=50`、
   `retentionDays=30`）；所有阈值/窗口/保留期均走 Host Config 字段，不硬编码。
 
-### 5.3 待用户确认的点
+### 5.3 用户确认结果（M1 前，2026-12-17）
 
-1. 接受降级路径 B 及其后果：到线提示是 DSH 原生 promotion 文本（含 `T`/job id，不含 call-id/E/样本数），
-   并且模型第一次漏传 `timeoutMs` 时会多一次拒绝→重试的工具往返。
-2. `timeoutMs` 是严格要求 `=== T`，还是允许 `<= T`（更小值会由原生更早转后台，不会延迟交还控制权）？
-   本文档默认按工作流程原意写“等于 T”；若用户同意放宽，M3 实现为“显式设置且 ≤ T”更少打扰模型。
-3. 确认采用新包名/entry id `dsh-eta-guard`；M5 安装前会再单独确认，不会直接装进 `desktop`。
+1. **接受降级路径 B 及其后果**：到线提示是 DSH 原生 promotion 文本（含 `T`/job id，不含
+   call-id/E/样本数），并且模型第一次漏传 `timeoutMs` 时会多一次拒绝→重试的工具往返。
+2. **允许 `timeoutMs ≤ T`**（不要求严格等于 `T`）：更小值会由原生更早转后台，不会延迟交还
+   控制权；显式设置且不超过 `T` 即满足要求。
+3. **采用新包名/entry id `dsh-eta-guard`**；M5 安装前会再单独确认，不会直接装进 `desktop`。
 
 ## 6. 只读取证文件与位置索引
 
