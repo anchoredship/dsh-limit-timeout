@@ -9,6 +9,11 @@
 | 2026-12-17 | M0 | 只读取证 0.3.0-rc.2 并选路线 | 已读安装包源码、查 live Runtime 版本并与当前宿主做无害 pwsh 超时观察；结论见 [spikes.md](./spikes.md)：路径 A 不能满足“工具仍在运行时让模型看到提醒”，改选路径 B | 写 M0 报告，等用户确认后进入 M1 |
 | 2026-12-17 | M0 | 完成 M0 交付检查 | `desktop` profile 5 个文件的 SHA-256 与 `docs/evidence/desktop-profile-before.sha256` 快照全部一致；live Config 查询 `dsh-eta-guard` / `dsh-limit-timeout` 均无 entry；`git status --porcelain` 为空；相对 `upstream/main` 只改了 `.gitignore` 与新增 `UPSTREAM.md`/`docs/`，未改 `src/`、`lib/`、`package.json` | **M0 完成；等待用户确认后进入 M1** |
 | 2026-12-17 | M0 | 按用户确认同步到 GitHub | 创建 fork `anchoredship/dsh-limit-timeout`；`origin` 指向自己的 fork、`upstream` 仍指原作者；已推送 `feat/eta-guard`（`1396405`）到 `origin`；未创建 PR/tag/release，未向 `upstream` 推送 | 用户已确认路径 B、`timeoutMs ≤ T` 与包名；进入 M1 |
+| 2026-12-17 | M1 | 改名与插件标识 | `package.json#name`、bundle entry id、`PLUGIN_ID`、`tsdown.client` 注册 id、locale namespace、命名清单与 README 全部改为 `dsh-eta-guard`；`check-client` 输出 `dsh-eta-guard: client loader registration ok` | Host 配置 |
+| 2026-12-17 | M1 | 扩展 Host Config 与跨字段校验 | 新增 9 个 volatile 字段；schema 校验单字段；`internal/config` 钩子 + `validateLimitTimeoutSettings` 校验有限正数/整数/枚举/上下限关系；`readLimitTimeoutSettings` 每次读引用最新值 | 设置页控件与文案 |
+| 2026-12-17 | M1 | 设置页加 ETA 分组 | 新增启用开关、factor/最少样本数/尾部系数/上下限/样本窗口/保留天数输入、统计量枚举选择，中文/英文标签与推荐范围提示、单位、覆盖标记/重置、非法值和保存失败文案 | 补测试 |
+| 2026-12-17 | M1 | 测试与构建 | `just verify` exit 0：TypeScript 通过；Host/Client 构建通过；6 个测试文件 76 个测试通过（其中 `settings.test.ts` 45 个、`runtime.test.ts` 6 个）；`check-client` 通过；`pnpm pack --dry-run` 显示 `dsh-eta-guard@0.1.0` | 真实宿主验证 |
+| 2026-12-17 | M1 | 真实 0.3.0-rc.2 设置页验证 | 隔离 `DSH_HOME=.dsh-test`、scratch profile 从 web 模板创建；真实页面显示新分组；合法保存写入 `cordis.patch.yml`；`factor=0` 被客户端拦截；`minEstimateMs>maxBudgetMs` 被 Host 拒绝且 patch 哈希不变；重启服务后字段保留；保存后不重启即更新（服务 PID 未变）。证据见 [m1-settings-verification.md](./evidence/m1-settings-verification.md) | 提交并同步 |
 
 ## M0 工具链
 
@@ -71,3 +76,47 @@
   `desktop`/`web` profile，`desktop` 文件哈希未变；没有写业务代码。
 - 待用户确认：见 [spikes.md §5.3](./spikes.md#53-待用户确认的点)（路线 B 的提醒内容/重试后果、
   `timeoutMs` 严格要求 `=== T` 还是允许 `<= T`、以及采用新包名/entry id `dsh-eta-guard`）。
+
+## M1 配置与设置页
+
+### 已落地
+
+- **改名**：包名、bundle patch 的 id/name、`PLUGIN_ID`、Client loader 注册 id、locale namespace、
+  `dsh-plugin.naming.json` 与 README 均改为 `dsh-eta-guard`。`dsh-limit-timeout` 只保留在
+  上游来源文档和历史进度里。
+- **Host 配置字段**（全部 `.volatile()`，`src/shared.ts`/`src/settings.ts`/`src/index.ts`）：
+  - 原有 5 字段：`defaultLimitMs`、`hardLimitMs`、`allowEscalation`、`requireExplicitJobWaitMs`、`suppressRepeatToolReminders`；
+  - 新增 9 字段：`enabled=true`、`factor=3`、`estimateStat=median`、`minSamples=3`、`tailFactor=1.5`、
+    `minEstimateMs=5000`、`maxBudgetMs=1800000`、`sampleWindow=50`、`retentionDays=30`。
+  - 单字段由 Schemastery schema 校验：有限数值、`.step(1)` 整数、`.min` 下界、统计量枚举；系数/尾部系数的
+    有限性与正负、`minSamples ≥ 1`、`minEstimateMs ≤ maxBudgetMs`、`defaultLimitMs ≤ hardLimitMs` 等
+    由 `validateLimitTimeoutSettings` 校验。
+  - `apply()` 用 `{ prepend: true }` 注册 `internal/config` 钩子并在 `next()` 拿到 schema 解析后的候选后校验，
+    因此设置保存（configEditor 调 `fiber.resolveConfig`）和 volatile 更新都会拒绝非法候选并抛出明确错误。
+  - `readLimitTimeoutSettings(config)` 每次从 `Volatile.get()` 读取，不缓存旧值；设置读取测试覆盖。
+- **Client 设置卡片**（`src/client/settings-form.ts`/`fields.tsx`/`settings-card.tsx`/`locales.ts`/`styles.ts`）：
+  - 新增“ETA 守护（估计耗时）”分组（独立分隔与标题），字段顺序与工作流程 §3 一致；
+  - 开关用官方 `Switch`；枚举用带语义 token 的原生 `select`（带覆盖/重置）；小数与整数输入用
+    `SettingsValueField` 与自定义草稿解析约束；中英文文案、单位（毫秒/ms）、推荐范围与边界提示齐全；
+  - 保存失败提示明确提醒检查范围与上下限关系，草稿保留；非法草稿在本地阻止保存（如 factor=0）；
+  - 仍是草稿式保存（修改→保存→原子写；重新加载会丢弃未保存草稿）。
+- **测试**：`tests/settings.test.ts` 覆盖默认解码、全部新字段、schema 拒绝 15 类非法单字段、
+  `validateLimitTimeoutSettings` 的有限数/整数字段/枚举/上下限、`readLimitTimeoutSettings` 实时读取；
+  `tests/runtime.test.ts` 增加 `internal/config` 跨字段拒绝与其他 fiber 不受影响的测试；
+  `tests/limits.test.ts` 更新设置类型。`just verify` 全部通过。
+
+### 真实宿主结果
+
+见 [M1 真实宿主设置页验证记录](./evidence/m1-settings-verification.md) 与截图：
+[初始值](./evidence/m1-settings-eta-initial.png)、
+[保存失败提示](./evidence/m1-settings-eta-invalid.png)、
+[重启后读回](./evidence/m1-settings-eta-after-restart.png)、
+[热更新后](./evidence/m1-settings-eta-hotupdate.png)。
+
+### 尚未覆盖 / 下一阶段
+
+- `enabled=false` 的运行时效果（停止记录样本、停止 ETA 约束）要等 M3 把 ETA 逻辑接入后才能验证；
+  M1 已验证该开关的保存、回读与重启保留。
+- 历史账本、指纹、估算器与运行时 `timeoutMs` 约束属于 M2/M3，尚未在 M1 实现。
+- 未对 `desktop` profile 做任何安装或修改；真实验证只使用 `.dsh-test` 隔离目录与临时端口 52891，
+  测试结束已停止 scratch web 与无头 Edge。

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_SETTINGS } from '../src/shared.ts'
 import { describeWaitBudget, evaluateWaitGuard, formatDuration, readWaitRequest } from '../src/limits.ts'
 
 const base = {
@@ -117,7 +118,12 @@ describe('formatDuration', () => {
 describe('describeWaitBudget', () => {
   it('包含当前上限, 硬天花板与申请方式', () => {
     const text = describeWaitBudget({
-      settings: { defaultLimitMs: 120_000, hardLimitMs: 900_000, allowEscalation: true, requireExplicitJobWaitMs: false, suppressRepeatToolReminders: false },
+      settings: {
+        ...DEFAULT_SETTINGS,
+        defaultLimitMs: 120_000,
+        hardLimitMs: 900_000,
+        allowEscalation: true,
+      },
       sessionLimitMs: 120_000,
       raised: false,
     })
@@ -128,14 +134,24 @@ describe('describeWaitBudget', () => {
 
   it('提升后说明提升来源, 并在禁止申请时去掉申请提示', () => {
     const raised = describeWaitBudget({
-      settings: { defaultLimitMs: 120_000, hardLimitMs: 900_000, allowEscalation: true, requireExplicitJobWaitMs: false, suppressRepeatToolReminders: false },
+      settings: {
+        ...DEFAULT_SETTINGS,
+        defaultLimitMs: 120_000,
+        hardLimitMs: 900_000,
+        allowEscalation: true,
+      },
       sessionLimitMs: 600_000,
       raised: true,
     })
     expect(raised).toContain('raised this session\'s limit')
 
     const disabled = describeWaitBudget({
-      settings: { defaultLimitMs: 120_000, hardLimitMs: 900_000, allowEscalation: false, requireExplicitJobWaitMs: false, suppressRepeatToolReminders: false },
+      settings: {
+        ...DEFAULT_SETTINGS,
+        defaultLimitMs: 120_000,
+        hardLimitMs: 900_000,
+        allowEscalation: false,
+      },
       sessionLimitMs: 120_000,
       raised: false,
     })

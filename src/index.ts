@@ -1,10 +1,10 @@
 /**
- * dsh-limit-timeout Host 半区.
+ * dsh-eta-guard Host 半区.
  *
  * 限制一次工具调用可以让调用方等待多久: 全局默认上限来自设置界面, 模型可以
  * 通过 `request_wait_extension` 在会话中向用户申请提升 (仅本进程内生效). 超限
  * 的调用在 `tools/pre-execute` 被拒绝, 理由里给出替代做法.
- * @module dsh-limit-timeout
+ * @module dsh-eta-guard
  */
 
 import type { Context } from '@deepseek-ai/cordis'
@@ -17,7 +17,7 @@ import { createRequestWaitExtensionTool } from './extension-tool.ts'
 import { createWaitGuardListener, decideWaitGuard } from './intercept.ts'
 import { describeWaitBudget } from './limits.ts'
 import { SessionWaitLimits } from './session-limits.ts'
-import { Config as LimitTimeoutConfig, type LimitTimeoutConfig as LimitTimeoutConfigType, validateLimitTimeoutSettings } from './settings.ts'
+import { type LimitTimeoutConfig, readLimitTimeoutSettings, validateLimitTimeoutSettings } from './settings.ts'
 import { PLUGIN_ID, type LimitTimeoutSettings } from './shared.ts'
 
 export { Config } from './settings.ts'
@@ -37,24 +37,29 @@ const WAIT_BUDGET_CONTEXT_ORDER = 117
  * 装载设置绑定, 拦截器, 申请工具与提示说明.
  * @param ctx - Host 插件上下文.
  */
-export function apply(ctx: Context, config: LimitTimeoutConfigType): void {
+export function apply(ctx: Context, config: LimitTimeoutConfig): void {
   const sessionLimits = new SessionWaitLimits()
-  const readSettings = (): LimitTimeoutSettings => ({
-    defaultLimitMs: config.defaultLimitMs.get(),
-    hardLimitMs: config.hardLimitMs.get(),
-    allowEscalation: config.allowEscalation.get(),
-    requireExplicitJobWaitMs: config.requireExplicitJobWaitMs.get(),
-    suppressRepeatToolReminders: config.suppressRepeatToolReminders.get(),
-  })
+  const readSettings = (): LimitTimeoutSettings => readLimitTimeoutSettings(config)
   const initial = readSettings()
   validateLimitTimeoutSettings(initial)
+
+  // volatile 更新与设置保存都会经过这里. 先交给内层拿到 schema 解析后的候选,
+  // 再校验跨字段关系; 非法候选抛错后 Loader/ConfigEditor 会保留原配置.
+  ctx.on('internal/config', (fiber, next) => {
+    const candidate = next()
+    if (fiber !== ctx.fiber) return candidate
+    validateLimitTimeoutSettings(readLimitTimeoutSettings(candidate as LimitTimeoutConfig))
+    return candidate
+  }, { prepend: true })
+
   ctx.logger.info(
-    '%s: settings bound (defaultLimitMs=%d ms, hardLimitMs=%d ms, allowEscalation=%s, requireExplicitJobWaitMs=%s)',
+    '%s: settings bound (defaultLimitMs=%d ms, hardLimitMs=%d ms, enabled=%s, factor=%s, minSamples=%d)',
     PLUGIN_ID,
     initial.defaultLimitMs,
     initial.hardLimitMs,
-    String(initial.allowEscalation),
-    String(initial.requireExplicitJobWaitMs),
+    String(initial.enabled),
+    String(initial.factor),
+    initial.minSamples,
   )
 
   ctx.inject(['systemPrompt'], (promptCtx) => {

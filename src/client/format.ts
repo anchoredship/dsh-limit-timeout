@@ -1,6 +1,6 @@
 /**
  * Client 侧的时长格式化: 把毫秒数说成人话, 用在字段说明里.
- * @module dsh-limit-timeout/client/format
+ * @module dsh-eta-guard/client/format
  */
 
 /** 毫秒数的中文可读形态, 用在说明文字里. */

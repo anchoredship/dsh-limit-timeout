@@ -1,7 +1,7 @@
 /**
  * 会话级等待上限提升. 按用户要求只保存在当前进程内存里: 记录以会话对象为键
  * (WeakMap), 会话对象被回收后记录自然消失, 会话恢复不继承旧提升.
- * @module dsh-limit-timeout/session-limits
+ * @module dsh-eta-guard/session-limits
  */
 
 /** 一次用户批准的会话级提升. */

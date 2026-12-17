@@ -5,7 +5,7 @@
  * additionalContexts, 这些消息随后由 agent loop 在 `agent/pre-step` 交给监听器.
  * 本模块在那一环把它们滤掉: 会话日志里仍有记录, 只是不再进入模型请求. 该行为由
  * 设置项控制, 默认关闭.
- * @module dsh-limit-timeout/suppress
+ * @module dsh-eta-guard/suppress
  */
 
 import type { Agent, PreStepDecision } from '@deepseek-ai/dsh-agent'

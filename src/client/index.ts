@@ -1,10 +1,10 @@
 /**
- * dsh-limit-timeout 浏览器半区: 绑定 Host 条目的配置表单, 并在插件页的卡片上注册配置界面.
+ * dsh-eta-guard 浏览器半区: 绑定 Host 条目的配置表单, 并在插件页的卡片上注册配置界面.
  *
  * 构建产物是 CJS 形态的 loader 模块: tsdown 用 banner/footer 包裹为
  * `window.__ModuleLoader__.load({ id, factory: (require) => ... })`, react 等
  * 外部模块经 factory 注入的 require 解析.
- * @module dsh-limit-timeout/client
+ * @module dsh-eta-guard/client
  */
 
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
@@ -29,10 +29,10 @@ export const inject = ['configForms', 'slots', 'locale']
 export function apply(ctx: ClientContext): void {
   installStyles()
   const scope = ctx.configForms.get<LimitTimeoutSettings>(PLUGIN_ID)
-  ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsh-limit-timeout: dictionaries')
+  ctx.effect(() => ctx.locale.register(NS, { zh, en }), `${PLUGIN_ID}: dictionaries`)
 
   const card = new LimitTimeoutSettingsForm(scope)
-  ctx.effect(() => () => { card.dispose() }, 'dsh-limit-timeout: settings form')
+  ctx.effect(() => () => { card.dispose() }, `${PLUGIN_ID}: settings form`)
   ctx.effect(() => ctx.configForms.whileServed([PLUGIN_ID], () => ctx.slots.inject(
     'plugins.bundle.config',
     () => ctx.slots.register({
@@ -41,5 +41,5 @@ export function apply(ctx: ClientContext): void {
       locale: NS,
       inject: () => card.inject(),
     }, LimitTimeoutSettingsCard),
-  )), 'dsh-limit-timeout: plugins page card')
+  )), `${PLUGIN_ID}: plugins page card`)
 }

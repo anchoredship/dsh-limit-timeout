@@ -1,6 +1,6 @@
 import { defineConfig } from 'tsdown'
 
-const PLUGIN_ID = 'dsh-limit-timeout'
+const PLUGIN_ID = 'dsh-eta-guard'
 
 // Client 半区: loader 模块形态, banner/footer 包裹为
 // window.__ModuleLoader__.load({ id, factory: (require) => ... }); react 由

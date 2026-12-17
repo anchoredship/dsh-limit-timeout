@@ -2,7 +2,7 @@
  * `tools/pre-execute` 拦截: 在调用真正执行前检查它声明的等待时间是否超过本
  * 会话上限. 参数不可改写 (工具参数在进入策略管线前已经记录并呈现), 所以超限
  * 只能拒绝, 并在理由里给出替代做法.
- * @module dsh-limit-timeout/intercept
+ * @module dsh-eta-guard/intercept
  */
 
 import type { PreToolDecision, ToolExecution } from '@deepseek-ai/dsh-tools'

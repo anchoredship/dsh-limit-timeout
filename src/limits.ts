@@ -1,7 +1,7 @@
 /**
  * 等待上限的纯逻辑: 从工具参数里取出等待请求, 判定是否超限, 以及生成模型可见
  * 的说明文本. 这里不依赖 cordis, 便于单测.
- * @module dsh-limit-timeout/limits
+ * @module dsh-eta-guard/limits
  */
 
 import type { LimitTimeoutSettings } from './shared.ts'

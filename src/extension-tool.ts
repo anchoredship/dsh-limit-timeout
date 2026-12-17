@@ -1,7 +1,7 @@
 /**
  * `request_wait_extension` 工具: 模型在会话中向用户申请把等待上限抬高. 申请走
  * 原生审批通道 (approval service), 批准后只在本进程内对该会话生效.
- * @module dsh-limit-timeout/extension-tool
+ * @module dsh-eta-guard/extension-tool
  */
 
 import type { Context } from '@deepseek-ai/cordis'

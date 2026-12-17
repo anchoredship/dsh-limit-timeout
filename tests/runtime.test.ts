@@ -16,6 +16,15 @@ function config(overrides: Partial<LimitTimeoutSettings> = {}) {
     allowEscalation: ref(value.allowEscalation),
     requireExplicitJobWaitMs: ref(value.requireExplicitJobWaitMs),
     suppressRepeatToolReminders: ref(value.suppressRepeatToolReminders),
+    enabled: ref(value.enabled),
+    factor: ref(value.factor),
+    estimateStat: ref(value.estimateStat),
+    minSamples: ref(value.minSamples),
+    tailFactor: ref(value.tailFactor),
+    minEstimateMs: ref(value.minEstimateMs),
+    maxBudgetMs: ref(value.maxBudgetMs),
+    sampleWindow: ref(value.sampleWindow),
+    retentionDays: ref(value.retentionDays),
   }
 }
 
@@ -28,6 +37,7 @@ type PreExecuteListener = (
 /** 最小 Host 上下文替身: 只提供插件真正使用到的服务面. */
 interface StubContext {
   ctx: Context
+  fiber: object
   tools: ToolDefinition[]
   listeners: Record<string, ((...args: never[]) => unknown)[]>
   budget: (agent: { session: { id: string } }) => string
@@ -43,7 +53,9 @@ function stubContext(approval?: { request: () => Promise<string> }): StubContext
   const listeners: StubContext['listeners'] = {}
   let text: (context: { agent: { session: { id: string } } }) => string
   let guard: ToolGuard
+  const fiber = {}
   const ctx = {
+    fiber,
     logger: { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn() },
     get: (name: string) => name === 'approval' ? approval : undefined,
     systemPrompt: { context: (section: { text: typeof text }) => { text = section.text } },
@@ -61,7 +73,7 @@ function stubContext(approval?: { request: () => Promise<string> }): StubContext
     },
     effect: (fn: () => (() => void) | void) => fn(),
   } as unknown as Context
-  return { ctx, tools, listeners, budget: agent => text({ agent }), guard: exec => guard(exec) }
+  return { ctx, fiber, tools, listeners, budget: agent => text({ agent }), guard: exec => guard(exec) }
 }
 
 /** 构造一次 bash 调用. */
@@ -78,10 +90,26 @@ describe('apply', () => {
   it('导出插件名并注册申请工具与两个策略监听器', () => {
     const stub = stubContext()
     apply(stub.ctx, config())
-    expect(name).toBe('dsh-limit-timeout')
+    expect(name).toBe('dsh-eta-guard')
     expect(stub.tools.map(tool => tool.name)).toContain(REQUEST_WAIT_EXTENSION_TOOL)
     expect(stub.listeners['tools/pre-execute']).toHaveLength(1)
     expect(stub.listeners['agent/pre-step']).toHaveLength(1)
+    expect(stub.listeners['internal/config']).toHaveLength(1)
+  })
+
+  it('internal/config 校验候选配置的跨字段关系, 不干扰其他 fiber', () => {
+    const stub = stubContext()
+    apply(stub.ctx, config())
+    const validate = stub.listeners['internal/config'][0] as unknown as (
+      fiber: object,
+      next: () => unknown,
+    ) => unknown
+    const good = config({ minEstimateMs: 60_000, maxBudgetMs: 120_000 })
+    expect(validate(stub.fiber, () => good)).toBe(good)
+
+    const bad = config({ minEstimateMs: 200_000, maxBudgetMs: 100_000 })
+    expect(() => validate(stub.fiber, () => bad)).toThrow(/minEstimateMs/)
+    expect(validate({}, () => bad)).toBe(bad)
   })
 
   it('未覆盖配置时使用默认上限拦截超限调用', async () => {
