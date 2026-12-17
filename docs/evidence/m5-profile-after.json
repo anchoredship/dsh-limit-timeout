@@ -1,0 +1,23 @@
+{
+    "checkedAt":  "2026-12-17T13:40:51.7006994+08:00",
+    "dependency":  "link:D:/Learning/College/self/神奇妙妙小道具/dsh-eta-guard",
+    "installedVersion":  "0.1.0",
+    "installedLibSha256":  "409BB4E47983AD5B3052402FBE6DE2EAF023C77CA6B550C86E9E213DA8686C2E",
+    "repoLibSha256":  "409BB4E47983AD5B3052402FBE6DE2EAF023C77CA6B550C86E9E213DA8686C2E",
+    "installedLibMatches":  true,
+    "addedDependency":  "dsh-eta-guard",
+    "addedBundle":  "dsh-eta-guard",
+    "bundleCountBefore":  19,
+    "bundleCountAfter":  20,
+    "changedProfileFiles":  [
+                                "package.json",
+                                "pnpm-lock.yaml"
+                            ],
+    "unchangedProfileFiles":  [
+                                  "cordis.patch.yml",
+                                  "cordis.yml",
+                                  "pnpm-workspace.yaml"
+                              ],
+    "backupDir":  ".tmp/m5-desktop-backup",
+    "backupHashesFile":  "docs/evidence/desktop-profile-before-m5.sha256"
+}

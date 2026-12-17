@@ -24,6 +24,10 @@
 | 2026-12-17 | M4 | 真宿主学习→ETA 拒绝→≤T重试→原生转后台 | 真实 `pwsh` 成功样本落盘；3 样本后缺省 timeout 被拒（T=1550），第 4 次显式 `timeoutMs=1550` 成功；promotion 返回 `kind:'promoted'` 与 `[still running after 982ms; moved to background job pwsh-0c3aea0c37c54b21]`，promoted 不记样本；`job_output` 回收成功 | 验证失败/取消/workdir/旧行为 |
 | 2026-12-17 | M4 | 真宿主失败/取消/workdir/enabled/热更新/重启 | 52/52 检查通过（[m4-real-host-result.jsonl](./evidence/m4-real-host-result.jsonl)）；失败 exit 7、AbortError 不记样本；不同 workdir 独立指纹；旧等待上限先拒绝 70000、ETA 拒绝 30000；enabled=false 停约束与样本、旧等待上限仍生效；factor/stat/tail/min/max 热更新下一次 T 依次为 2175/2385/1193/725/5000/500；重启后历史 4 样本与设置保留且立即 T=500 拒绝。详见 [m4-verification.md](./evidence/m4-verification.md) | 文档、verify 与提交 |
 | 2026-12-17 | M4 | 记录 M4 验证与最终 verify | 新增 `docs/evidence/m4-*` 证据与验证报告；README/progress 更新；`just verify` exit 0（9 文件 168 测试通过），日志 [m4-just-verify.txt](./evidence/m4-just-verify.txt)；desktop profile 5 文件哈希仍全部一致 | 提交并推送 |
+| 2026-12-17 | M5 | 安装前预检与备份 | 干净提交 `52abfa5`；`node --check` 两个构建产物 exit 0；`pnpm pack --dry-run` 与 manifest 复核通过（[m5-preflight.txt](./evidence/m5-preflight.txt)）。安装前备份 desktop 的 `package.json`/`cordis.patch.yml`/`pnpm-lock.yaml` 及两份附加 profile 文件到 `.tmp/m5-desktop-backup`，副本哈希全部 MATCH；desktop 原来无 `dsh-eta-guard`/`dsh-limit-timeout`。 | 桌面插件页安装 |
+| 2026-12-17 | M5 | 桌面端安装并启用当前包 | 经 CUA 在桌面 DSH「插件 → 添加插件」输入本地 `dsh-eta-guard` 目录 → 安装 → 立即启用；显示“已安装 dsh-eta-guard 0.1.0”并运行中。`package.json` 新增 `"dsh-eta-guard": "link:D:/…/dsh-eta-guard"`、bundles 19→20；`pnpm-lock.yaml` 更新；其余 3 个 profile 文件哈希未变。安装的 `lib/index.js` 哈希与仓库一致。设置卡显示全部 ETA 默认值，系统提示出现 Wait budget 说明。 | 活体验证 |
+| 2026-12-17 | M5 | 安装后桌面 ETA 活体验证 | 当前 desktop 会话同一无害 `pwsh` 命令 3 次成功后，第 4 次缺省 timeout 被 ETA 拒绝（3 samples, E=726ms, p95=747ms, T=5000ms）；`timeoutMs=5000` 重试成功并写样本。desktop `C:\Users\mine1\.dsh\eta-guard\history.json` 该指纹 4 条样本 `747/726/724/740ms`，只含元数据。证据见 [m5-live-verification.json](./evidence/m5-live-verification.json)、[m5-desktop-history-after.json](./evidence/m5-desktop-history-after.json)、[m5-plugin-detail.webp](./evidence/m5-plugin-detail.webp)。 | 回滚记录与文档 |
+| 2026-12-17 | M5 | 记录安装与回滚、最终 verify | 新增 [m5-install-rollback.md](./evidence/m5-install-rollback.md)、[m5-profile-after.json](./evidence/m5-profile-after.json)、[desktop-profile-before-m5.sha256](./evidence/desktop-profile-before-m5.sha256) 与预检日志；README 增加桌面安装/卸载说明；`just verify` exit 0，9 文件 168 测试通过（[m5-just-verify.txt](./evidence/m5-just-verify.txt)） | 提交并推送 |
 
 ## M0 工具链
 
@@ -314,3 +318,70 @@
 ### 下一步
 
 - M5 打包、安装与回滚：最终安装前需要用户确认；不要直接操作 desktop profile。当前 scratch 安装只用于 M4。
+
+## M5 打包、安装与回滚
+
+### 安装前
+
+- 预检提交：`52abfa5c91d8cc147e29645c97ee89054d328461`（`feat/eta-guard`），工作树干净；
+  `node --check lib/index.js` / `lib/client.js` 退出码 0；`pnpm pack --dry-run` 列出预期 10 项；
+  manifest 的 `name/version/main/type/files/dsh.bundle.patch/engines.dsh/peerDependencies/dependencies`
+  复核通过。详见 [m5-preflight.txt](./evidence/m5-preflight.txt)。
+- 安装前备份 desktop 的 `package.json`、`cordis.patch.yml`、`pnpm-lock.yaml`（另存
+  `cordis.yml`、`pnpm-workspace.yaml` 作安全备份）到忽略目录 `.tmp/m5-desktop-backup/`。
+  5 个副本哈希均与原件一致；哈希基线为
+  [desktop-profile-before-m5.sha256](./evidence/desktop-profile-before-m5.sha256)。
+  安装前依赖 10、bundles 19，均无 `dsh-eta-guard` / `dsh-limit-timeout`；备份不含凭据/会话。
+
+### 桌面端安装并启用
+
+- 用户已在 M5 明确确认后，我通过 CUA 操作桌面窗口的「插件 → 添加插件」，填入本地目录
+  `D:\Learning\College\self\神奇妙妙小道具\dsh-eta-guard`，点击「安装」；对话框显示已安装
+  `dsh-eta-guard` 0.1.0，再点击「立即启用」。插件列表开关为开启，详情页显示运行中，
+  当前会话系统提示出现本插件的 Wait budget 说明（当前上限 120000 ms / 硬天花板 1800000 ms）。
+- 插件页的本地目录安装由宿主记录为
+  `"dsh-eta-guard": "link:D:/Learning/College/self/神奇妙妙小道具/dsh-eta-guard"`；
+  因此安装后的目录路径必须保留。desktop `package.json` 的 bundles 19→20，`pnpm-lock.yaml`
+  更新；`cordis.patch.yml`/`cordis.yml`/`pnpm-workspace.yaml` 哈希未变（默认配置生效，
+  无需写入 patch）。安装的 `node_modules/dsh-eta-guard/lib/index.js` 哈希与仓库当前
+  M4 构建一致。详情摘要见 [m5-profile-after.json](./evidence/m5-profile-after.json)，
+  设置卡截图 [m5-plugin-detail.webp](./evidence/m5-plugin-detail.webp)。
+
+### 安装后验证
+
+- 在当前 desktop 活动会话中，同一无害 `pwsh` 命令（`Start-Sleep -Milliseconds 250;
+  Write-Output 'eta-m5-live'`，workdir 为工作区根目录）连续 3 次成功学习；第 4 次不带
+  `timeoutMs` 被真实 ETA 在启动前拒绝：
+  `ETA guard: this foreground pwsh call has 3 successful samples; E = 726 ms (median), p95 = 747 ms, ... T = 5000 ms ...`。
+- 带 `timeoutMs: 5000` 重试成功，输出 `eta-m5-live`；desktop
+  `C:\Users\mine1\.dsh\eta-guard\history.json` 中该指纹 4 条样本，耗时
+  `747/726/724/740 ms`。history 只含 version/salt/指纹/耗时/时间戳，无命令原文/workdir/输出。
+  记录见 [m5-live-verification.json](./evidence/m5-live-verification.json)、
+  [m5-desktop-history-after.json](./evidence/m5-desktop-history-after.json)。
+- **未重启完整 desktop 应用**：当前活动的 DSH 会话运行在同一个 desktop Host 进程中，重启会中断
+  本次交付中的会话；插件通过插件页「立即启用」已在当前 Host 实际加载并完成上述 ETA 活体验证。
+  跨进程历史/设置保留由 M4 的隔离 0.3.0-rc.2 真宿主重启探针验证；安装持久化由 desktop
+  `package.json`/`pnpm-lock.yaml` 写入确认。未在 desktop 重复执行 M4 的 52 项全矩阵；安装的
+  `lib/index.js` 与 M4 通过检查的构建哈希相同。
+
+### 回滚
+
+- 详细步骤见 [m5-install-rollback.md](./evidence/m5-install-rollback.md)：优先在桌面插件页
+  「查看 dsh-eta-guard → 卸载」或关闭启用开关；必要时退出应用后把 `.tmp/m5-desktop-backup/`
+  中的 5 个文件复制回 `C:\Users\mine1\.dsh\profiles\desktop\`，重启后核对哈希与插件列表。
+- **本次没有实际卸载已交付的 desktop 安装**（保留插件已安装并启用状态）；回滚备份已经核对
+  可恢复，安装后只变更 `package.json`/`pnpm-lock.yaml`。实际未做“关闭活动 Host→恢复备份→
+  重启”演练；隔离 scratch 上已做过 remove/add 重装与重启验证。可选的清理是删除本插件自有
+  `C:\Users\mine1\.dsh\eta-guard\history.json`（不影响其他 profile 文件）。
+
+### M5 证据
+
+- [m5-install-rollback.md](./evidence/m5-install-rollback.md)、
+  [m5-preflight.txt](./evidence/m5-preflight.txt)、
+  [desktop-profile-before-m5.sha256](./evidence/desktop-profile-before-m5.sha256)、
+  [m5-profile-after.json](./evidence/m5-profile-after.json)、
+  [m5-live-verification.json](./evidence/m5-live-verification.json)、
+  [m5-desktop-history-after.json](./evidence/m5-desktop-history-after.json)、
+  [m5-plugin-detail.webp](./evidence/m5-plugin-detail.webp)。
+- `just verify` exit 0（9 文件 168 测试；`check-client` 与 pack 预览通过），日志
+  [m5-just-verify.txt](./evidence/m5-just-verify.txt)。

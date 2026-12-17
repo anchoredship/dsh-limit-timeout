@@ -3,7 +3,7 @@
 限制 DSH agent 单次工具调用可以让调用方等待多久，并提供基于历史命令耗时的 ETA 守护设置。
 
 > 当前分支是独立开发副本，包名与 bundle entry id 已改为 `dsh-eta-guard`。
-> M1 已落地全部 ETA 配置字段、Host 校验与中英文设置页；M2 完成历史账本与估算器；M3 已把路径 B 的 ETA 前置约束与成功耗时采集接入 Host 运行时；M4 已在隔离的 0.3.0-rc.2 scratch profile 中完成 52 项真宿主工具管线检查与重启检查（见 [docs/evidence/m4-verification.md](docs/evidence/m4-verification.md)）。
+> M1 已落地全部 ETA 配置字段、Host 校验与中英文设置页；M2 完成历史账本与估算器；M3 已把路径 B 的 ETA 前置约束与成功耗时采集接入 Host 运行时；M4 已在隔离的 0.3.0-rc.2 scratch profile 中完成 52 项真宿主工具管线检查与重启检查（见 [docs/evidence/m4-verification.md](docs/evidence/m4-verification.md)）；M5 已在 0.3.0-rc.2 的 desktop profile 通过桌面插件页安装、启用并完成真实 ETA 活体检查（见 [M5 安装与回滚记录](docs/evidence/m5-install-rollback.md)）。
 
 ## 它解决什么
 
@@ -22,6 +22,13 @@
 ```shell
 dsh plugin --profile web add file:D:/path/to/dsh-eta-guard
 ```
+
+桌面端最终安装（0.3.0-rc.2 已验证）：打开「插件 → 添加插件」，输入本地目录的绝对路径
+（如 `D:/path/to/dsh-eta-guard`）→「安装」→「立即启用」。桌面插件页的本地目录安装会由宿主
+记录为 `link:` 到该目录，因此请保留目录路径；卸载或禁用可在同一插件页的 `dsh-eta-guard`
+详情中完成。安装前请备份 desktop profile 的 `package.json`、`cordis.patch.yml`、
+`pnpm-lock.yaml`；已完成的备份哈希、验证结果与回滚步骤见
+[docs/evidence/m5-install-rollback.md](docs/evidence/m5-install-rollback.md)。
 
 仓库地址是 [anchoredship/dsh-limit-timeout](https://github.com/anchoredship/dsh-limit-timeout)（`feat/eta-guard` 分支）。最终安装到桌面端时，应先用插件页备份并在确认后进行。
 

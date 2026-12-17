@@ -1,0 +1,64 @@
+{
+  "date": "2026-12-17",
+  "host": "DSH Desktop 0.3.0-rc.2",
+  "install": {
+    "method": "desktop plugin page -> 添加插件 -> local directory path -> 安装 -> 立即启用",
+    "localPath": "D:/Learning/College/self/神奇妙妙小道具/dsh-eta-guard",
+    "dialogResult": "已安装 (dsh-eta-guard version 0.1.0), 立即启用",
+    "dependency": "link:D:/Learning/College/self/神奇妙妙小道具/dsh-eta-guard",
+    "nodeModulesPackage": "dsh-eta-guard@0.1.0",
+    "installedLibSha256": "409BB4E47983AD5B3052402FBE6DE2EAF023C77CA6B550C86E9E213DA8686C2E",
+    "repoLibSha256": "409BB4E47983AD5B3052402FBE6DE2EAF023C77CA6B550C86E9E213DA8686C2E",
+    "installedLibMatches": true
+  },
+  "activation": {
+    "afterEnable": {
+      "pluginVisible": true,
+      "toggleOn": true,
+      "detailRunning": true,
+      "settingsCardVisible": true,
+      "settingsCardDefaults": {
+        "enabled": true,
+        "factor": 3,
+        "estimateStat": "median",
+        "minSamples": 3,
+        "tailFactor": 1.5,
+        "minEstimateMs": 5000,
+        "maxBudgetMs": 1800000,
+        "sampleWindow": 50,
+        "retentionDays": 30
+      },
+      "systemPromptWaitBudgetObserved": true,
+      "detailScreenshot": "docs/evidence/m5-plugin-detail.webp"
+    },
+    "profileAfter": "docs/evidence/m5-profile-after.json",
+    "note": "点击立即启用后插件在当前 desktop Host 中立即加载并显示运行中；未执行完整 desktop 应用重启，以免中断当前活动会话。跨进程重启的历史/设置保留由 M4 scratch 真宿主重启探针验证，安装持久化由 desktop package.json/pnpm-lock 验证。"
+  },
+  "liveEta": {
+    "tool": "pwsh",
+    "command": "Start-Sleep -Milliseconds 250; Write-Output 'eta-m5-live'",
+    "workdir": "D:\\Learning\\College\\self\\神奇妙妙小道具",
+    "learningSuccesses": 3,
+    "fourthCallWithoutTimeoutMs": {
+      "denied": true,
+      "error": "Error: ETA guard: this foreground `pwsh` call has 3 successful samples; E = 726 ms (median), p95 = 747 ms, and estimated threshold T = 5000 ms. No valid `timeoutMs` was given. Retry with an explicit `timeoutMs` at or below 5000 ms (for example `timeoutMs: 5000`), or run it with `run_in_background: true`. The call was not started, and no sample was recorded."
+    },
+    "retry": {
+      "timeoutMs": 5000,
+      "success": true,
+      "output": "eta-m5-live"
+    },
+    "historyFile": "C:\\Users\\mine1\\.dsh\\eta-guard\\history.json",
+    "matchingEntrySampleCount": 4,
+    "matchingEntryDurationsMs": [747, 726, 724, 740],
+    "historySnapshot": "docs/evidence/m5-desktop-history-after.json"
+  },
+  "profileChange": {
+    "changedFiles": ["package.json", "pnpm-lock.yaml"],
+    "unchangedFiles": ["cordis.patch.yml", "cordis.yml", "pnpm-workspace.yaml"],
+    "dependencyAdded": "dsh-eta-guard",
+    "bundleAdded": "dsh-eta-guard",
+    "bundleCountBefore": 19,
+    "bundleCountAfter": 20
+  }
+}
