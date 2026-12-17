@@ -8,6 +8,7 @@
 | 2026-12-17 | M0 | 运行上游基线 | `just install`、`just typecheck`、`just build`、`just test`、`just verify` 全部 exit 0；测试 6 文件 / 34 用例通过；`check-client` 通过；`pnpm pack --dry-run` 列出预期文件（日志 `docs/evidence/just-*.txt`） | 只读 API 取证 |
 | 2026-12-17 | M0 | 只读取证 0.3.0-rc.2 并选路线 | 已读安装包源码、查 live Runtime 版本并与当前宿主做无害 pwsh 超时观察；结论见 [spikes.md](./spikes.md)：路径 A 不能满足“工具仍在运行时让模型看到提醒”，改选路径 B | 写 M0 报告，等用户确认后进入 M1 |
 | 2026-12-17 | M0 | 完成 M0 交付检查 | `desktop` profile 5 个文件的 SHA-256 与 `docs/evidence/desktop-profile-before.sha256` 快照全部一致；live Config 查询 `dsh-eta-guard` / `dsh-limit-timeout` 均无 entry；`git status --porcelain` 为空；相对 `upstream/main` 只改了 `.gitignore` 与新增 `UPSTREAM.md`/`docs/`，未改 `src/`、`lib/`、`package.json` | **M0 完成；等待用户确认后进入 M1** |
+| 2026-12-17 | M0 | 按用户确认同步到 GitHub | 创建 fork `anchoredship/dsh-limit-timeout`；`origin` 指向自己的 fork、`upstream` 仍指原作者；已推送 `feat/eta-guard`（`1396405`）到 `origin`；未创建 PR/tag/release，未向 `upstream` 推送 | 用户已确认路径 B、`timeoutMs ≤ T` 与包名；进入 M1 |
 
 ## M0 工具链
 
